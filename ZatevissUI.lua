@@ -16,33 +16,86 @@ local utility = {}
 -- themes
 local objects = {}
 local themes = {
-	Background = Color3.fromRGB(17, 18, 24),
-	Glow = Color3.fromRGB(4, 5, 10),
-	Accent = Color3.fromRGB(111, 83, 255),
-	LightContrast = Color3.fromRGB(31, 33, 43),
-	DarkContrast = Color3.fromRGB(23, 24, 32),
-	TextColor = Color3.fromRGB(242, 244, 255),
-	MutedText = Color3.fromRGB(195, 199, 218),
-	Success = Color3.fromRGB(80, 158, 106),
-	Danger = Color3.fromRGB(180, 78, 88)
+	Background = Color3.fromRGB(13, 15, 19),
+	Glow = Color3.fromRGB(0, 0, 0),
+	Accent = Color3.fromRGB(61, 167, 255),
+	LightContrast = Color3.fromRGB(27, 31, 39),
+	DarkContrast = Color3.fromRGB(19, 22, 28),
+	TextColor = Color3.fromRGB(245, 247, 250),
+	MutedText = Color3.fromRGB(165, 174, 188),
+	Success = Color3.fromRGB(62, 190, 126),
+	Danger = Color3.fromRGB(238, 88, 103)
+}
+
+local UI_LAYOUT = {
+	MainWidth = 560,
+	MainHeight = 430,
+	CompactWidth = 468,
+	TopBarHeight = 40,
+	SidebarWidth = 132,
+	Padding = 12,
+	MinScale = 0.56
 }
 
 -- Edit these values for your own build.
 local ZATEVISS_CONFIG = {
 	Discord = "discord.gg/ZBHbk34Mj3",
-	Logo = "rbxassetid://96124044123020",
+	Logo = "rbxassetid://6031075938",
 	SettingsIcon = "6031280882",
-	ToggleKey = Enum.KeyCode.PageUp
+	ToggleKey = Enum.KeyCode.PageUp,
+	FPSCap = 240
 }
+
+-- Ownership lock. Keep these values unchanged for official Zateviss UI builds.
+local ZATEVISS_LOCK = {
+	Brand = "Zateviss Hub UI",
+	Owner = "Zateviss",
+	Build = "2026.08-Pro",
+	Signature = 73707
+}
+
+local function getOwnershipSignature()
+	local source = ZATEVISS_LOCK.Brand .. "|" .. ZATEVISS_LOCK.Owner .. "|" .. ZATEVISS_LOCK.Build .. "|" .. ZATEVISS_CONFIG.Discord .. "|" .. ZATEVISS_CONFIG.Logo
+	local total = 0
+
+	for index = 1, #source do
+		total = (total + string.byte(source, index) * index) % 100000
+	end
+
+	return total
+end
+
+if getOwnershipSignature() ~= ZATEVISS_LOCK.Signature then
+	error("[Zateviss UI] Ownership lock failed. Official UI fields were changed.", 0)
+end
+
+if type(table.freeze) == "function" then
+	table.freeze(ZATEVISS_CONFIG)
+	table.freeze(ZATEVISS_LOCK)
+end
+
+local function applyPerformanceDefaults()
+	if type(setfpscap) == "function" then
+		pcall(setfpscap, ZATEVISS_CONFIG.FPSCap)
+	end
+end
+
+applyPerformanceDefaults()
 
 local SETTINGS_FILE = "zateviss-ui.json"
 local uiPreferences = {
-	Theme = "Obsidian",
-	Glow = true,
-	Animations = true
+	Theme = "Zateviss Pro",
+	Glow = false,
+	Animations = false,
+	FullHideOnToggleKey = true
 }
 
 local themePresets = {
+	["Zateviss Pro"] = {
+		Background = Color3.fromRGB(13, 15, 19), Accent = Color3.fromRGB(61, 167, 255),
+		LightContrast = Color3.fromRGB(27, 31, 39), DarkContrast = Color3.fromRGB(19, 22, 28),
+		TextColor = Color3.fromRGB(245, 247, 250), MutedText = Color3.fromRGB(165, 174, 188)
+	},
 	Obsidian = {
 		Background = Color3.fromRGB(17, 18, 24), Accent = Color3.fromRGB(111, 83, 255),
 		LightContrast = Color3.fromRGB(31, 33, 43), DarkContrast = Color3.fromRGB(23, 24, 32),
@@ -82,6 +135,7 @@ local function loadPreferences()
 		uiPreferences.Theme = themePresets[saved.Theme] and saved.Theme or uiPreferences.Theme
 		uiPreferences.Glow = type(saved.Glow) == "boolean" and saved.Glow or uiPreferences.Glow
 		uiPreferences.Animations = type(saved.Animations) == "boolean" and saved.Animations or uiPreferences.Animations
+		uiPreferences.FullHideOnToggleKey = type(saved.FullHideOnToggleKey) == "boolean" and saved.FullHideOnToggleKey or uiPreferences.FullHideOnToggleKey
 	end
 end
 
@@ -153,7 +207,7 @@ do
 			return
 		end
 
-		local animation = tween:Create(instance, tweeninfo(duration, ...), properties)
+		local animation = tween:Create(instance, tweeninfo(math.min(duration or 0.12, 0.16), ...), properties)
 		animation:Play()
 		return animation
 	end
@@ -207,24 +261,10 @@ do
 	end
 
 	function utility:Pop(object, shrink)
-		local clone = object:Clone()
-
-		clone.AnchorPoint = Vector2.new(0.5, 0.5)
-		clone.Size = clone.Size - UDim2.new(0, shrink, 0, shrink)
-		clone.Position = UDim2.new(0.5, 0, 0.5, 0)
-
-		clone.Parent = object
-		clone:ClearAllChildren()
-
-		object.ImageTransparency = 1
-		utility:Tween(clone, {Size = object.Size}, 0.2)
-
-		task.delay(0.2, function()
-			object.ImageTransparency = 0
-			clone:Destroy()
-		end)
-
-		return clone
+		local restingTransparency = object.ImageTransparency
+		object.ImageTransparency = math.clamp(restingTransparency + 0.08, 0, 1)
+		utility:Tween(object, {ImageTransparency = restingTransparency}, 0.12)
+		return object
 	end
 
 	function utility:InitializeKeybind()
@@ -434,7 +474,10 @@ do
 	-- new classes
 
 	function library.new(title)
-		title = title or "Zateviss UI"
+		title = title or ZATEVISS_LOCK.Brand
+		if title ~= ZATEVISS_LOCK.Brand then
+			error("[Zateviss UI] Ownership lock failed. Window title cannot be changed.", 0)
+		end
 		local guiParent = player:WaitForChild("PlayerGui")
 
 		local container = utility:Create("ScreenGui", {
@@ -450,7 +493,7 @@ do
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				BackgroundTransparency = 1,
 				Position = UDim2.new(0.5, 0, 0.5, 0),
-				Size = UDim2.new(0, 511, 0, 428),
+				Size = UDim2.new(0, UI_LAYOUT.MainWidth, 0, UI_LAYOUT.MainHeight),
 				Image = "rbxassetid://4641149554",
 				ImageColor3 = themes.Background,
 				ScaleType = Enum.ScaleType.Slice,
@@ -465,7 +508,7 @@ do
 					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 					Color = themes.Accent,
 					Thickness = 1,
-					Transparency = 0.55
+					Transparency = 0.35
 				}),
 				utility:Create("ImageLabel", {
 					Name = "Glow",
@@ -475,6 +518,7 @@ do
 					ZIndex = 0,
 					Image = "rbxassetid://5028857084",
 					ImageColor3 = themes.Glow,
+					ImageTransparency = 0.25,
 					ScaleType = Enum.ScaleType.Slice,
 					SliceCenter = Rect.new(24, 24, 276, 276)
 				}),
@@ -482,8 +526,8 @@ do
 					Name = "Pages",
 					BackgroundTransparency = 1,
 					ClipsDescendants = true,
-					Position = UDim2.new(0, 0, 0, 38),
-					Size = UDim2.new(0, 126, 1, -38),
+					Position = UDim2.new(0, 0, 0, UI_LAYOUT.TopBarHeight),
+					Size = UDim2.new(0, UI_LAYOUT.SidebarWidth, 1, -UI_LAYOUT.TopBarHeight),
 					ZIndex = 3,
 					Image = "rbxassetid://5012534273",
 					ImageColor3 = themes.DarkContrast,
@@ -495,7 +539,7 @@ do
 						Active = true,
 						BackgroundTransparency = 1,
 						Position = UDim2.new(0, 0, 0, 10),
-						Size = UDim2.new(1, 0, 1, -20),
+						Size = UDim2.new(1, 0, 1, -54),
 						CanvasSize = UDim2.new(0, 0, 0, 314),
 						ScrollBarThickness = 0
 					}, {
@@ -503,16 +547,31 @@ do
 							SortOrder = Enum.SortOrder.LayoutOrder,
 							Padding = UDim.new(0, 10)
 						})
+					}),
+					utility:Create("TextLabel", {
+						Name = "OfficialMark",
+						AnchorPoint = Vector2.new(0, 1),
+						BackgroundTransparency = 1,
+						Position = UDim2.new(0, 12, 1, -10),
+						Size = UDim2.new(1, -24, 0, 28),
+						ZIndex = 4,
+						Font = Enum.Font.GothamSemibold,
+						Text = ZATEVISS_CONFIG.Discord,
+						TextColor3 = themes.MutedText,
+						TextSize = 10,
+						TextTransparency = 0.18,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextYAlignment = Enum.TextYAlignment.Center
 					})
 				}),
 				utility:Create("ImageLabel", {
 					Name = "TopBar",
 					BackgroundTransparency = 1,
 					ClipsDescendants = true,
-					Size = UDim2.new(1, 0, 0, 38),
+					Size = UDim2.new(1, 0, 0, UI_LAYOUT.TopBarHeight),
 					ZIndex = 5,
 					Image = "rbxassetid://4595286933",
-					ImageColor3 = themes.Accent,
+					ImageColor3 = themes.DarkContrast,
 					ScaleType = Enum.ScaleType.Slice,
 					SliceCenter = Rect.new(4, 4, 296, 296)
 				}, {
@@ -525,7 +584,7 @@ do
 						Size = UDim2.new(0, 22, 0, 22),
 						ZIndex = 7,
 						Image = "",
-						ScaleType = Enum.ScaleType.Crop
+						ScaleType = Enum.ScaleType.Fit
 					}, {
 						utility:Create("UICorner", {
 							CornerRadius = UDim.new(1, 0)
@@ -536,9 +595,9 @@ do
 							Size = UDim2.new(1, 0, 1, 0),
 							ZIndex = 8,
 							Font = Enum.Font.GothamBold,
-							Text = "Z",
+							Text = "ZH",
 							TextColor3 = themes.TextColor,
-							TextSize = 12
+							TextSize = 10
 						}),
 						utility:Create("UIStroke", {
 							Color = themes.TextColor,
@@ -588,22 +647,35 @@ do
 				Name = "MobileToggle",
 				AnchorPoint = Vector2.new(1, 1),
 				AutoButtonColor = false,
-				BackgroundColor3 = themes.Accent,
+				BackgroundColor3 = themes.DarkContrast,
 				BorderSizePixel = 0,
-				Position = UDim2.new(1, -16, 1, -16),
-				Size = UDim2.new(0, 48, 0, 48),
-				Visible = input.TouchEnabled,
+				Position = UDim2.new(1, -18, 1, -18),
+				Size = UDim2.new(0, 40, 0, 40),
+				Visible = false,
 				ZIndex = 100,
-				Image = ZATEVISS_CONFIG.Logo,
-				ScaleType = Enum.ScaleType.Crop
+				Image = "",
+				ScaleType = Enum.ScaleType.Fit
 			}, {
+				utility:Create("ImageLabel", {
+					Name = "DockIcon",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0.5, 0, 0.5, 0),
+					Size = UDim2.new(0, 24, 0, 24),
+					ZIndex = 101,
+					Image = ZATEVISS_CONFIG.Logo,
+					ScaleType = Enum.ScaleType.Fit
+				}),
 				utility:Create("UICorner", {
 					CornerRadius = UDim.new(1, 0)
 				}),
 				utility:Create("UIStroke", {
-					Color = themes.TextColor,
-					Thickness = 2,
-					Transparency = 0.5
+					Color = themes.Accent,
+					Thickness = 1,
+					Transparency = 0.28
+				}),
+				utility:Create("UIAspectRatioConstraint", {
+					AspectRatio = 1
 				})
 			})
 		})
@@ -611,25 +683,58 @@ do
 		utility:InitializeKeybind()
 		utility:DraggingEnabled(container.Main.TopBar, container.Main)
 
-		local function updateScale()
+		local self
+		local function updateLayout()
 			local camera = workspace.CurrentCamera
 			if camera and container.Parent then
 				local viewport = camera.ViewportSize
-				local widthScale = (viewport.X - 20) / 511
-				local heightScale = (viewport.Y - 20) / 428
-				container.Main.ResponsiveScale.Scale = math.clamp(math.min(widthScale, heightScale), 0.5, 1)
+				local isCompact = viewport.X < 620 or viewport.Y < 440
+				local width = isCompact and UI_LAYOUT.CompactWidth or UI_LAYOUT.MainWidth
+				local height = UI_LAYOUT.MainHeight
+				local edgePadding = isCompact and 8 or 18
+				local widthScale = (viewport.X - edgePadding * 2) / width
+				local heightScale = (viewport.Y - edgePadding * 2) / height
+				local scale = math.clamp(math.min(widthScale, heightScale), UI_LAYOUT.MinScale, 1)
+				local sidebarWidth = isCompact and 112 or UI_LAYOUT.SidebarWidth
+				local contentInset = sidebarWidth + UI_LAYOUT.Padding
+
+				local targetSize = UDim2.new(0, width, 0, height)
+				container.Main.Size = targetSize
+				container.Main.ResponsiveScale.Scale = scale
+				container.Main.Pages.Position = UDim2.new(0, 0, 0, UI_LAYOUT.TopBarHeight)
+				container.Main.Pages.Size = UDim2.new(0, sidebarWidth, 1, -UI_LAYOUT.TopBarHeight)
+				container.MobileToggle.Position = UDim2.new(1, -edgePadding, 1, -edgePadding)
+				container.MobileToggle.Size = UDim2.new(0, isCompact and 36 or 40, 0, isCompact and 36 or 40)
+				container.MobileToggle.DockIcon.Size = UDim2.new(0, isCompact and 21 or 24, 0, isCompact and 21 or 24)
+
+				for _, pageObject in pairs(self and self.pages or {}) do
+					pageObject.container.Position = UDim2.new(0, contentInset, 0, UI_LAYOUT.TopBarHeight + 8)
+					pageObject.container.Size = UDim2.new(1, -(contentInset + UI_LAYOUT.Padding), 1, -(UI_LAYOUT.TopBarHeight + 18))
+					pageObject:Resize()
+				end
 			end
 		end
 
-		updateScale()
-		local viewportConnection = workspace.CurrentCamera and workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
-
-		local self = setmetatable({
+		self = setmetatable({
 			container = container,
 			pagesContainer = container.Main.Pages.Pages_Container,
 			pages = {},
-			connections = {viewportConnection}
+			baseSize = Vector2.new(UI_LAYOUT.MainWidth, UI_LAYOUT.MainHeight),
+			updateLayout = updateLayout,
+			connections = {}
 		}, library)
+
+		updateLayout()
+		local viewportConnection = workspace.CurrentCamera and workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
+		if viewportConnection then
+			table.insert(self.connections, viewportConnection)
+		end
+		local navigationLayout = self.pagesContainer:FindFirstChildOfClass("UIListLayout")
+		if navigationLayout then
+			table.insert(self.connections, navigationLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+				self:RefreshNavigation()
+			end))
+		end
 
 		container.Main.TopBar.Minimize.MouseButton1Click:Connect(function()
 			self:toggle()
@@ -659,15 +764,19 @@ do
 		local button = utility:Create("TextButton", {
 			Name = title,
 			Parent = library.pagesContainer,
-			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, -6, 0, 30),
 			ZIndex = 3,
 			AutoButtonColor = false,
+			BackgroundColor3 = themes.LightContrast,
+			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamBold,
 			Text = "",
 			TextSize = 14
 		}, {
+			utility:Create("UICorner", {
+				CornerRadius = UDim.new(0, 6)
+			}),
 			utility:Create("Frame", {
 				Name = "Indicator",
 				AnchorPoint = Vector2.new(0, 0.5),
@@ -683,13 +792,14 @@ do
 				AnchorPoint = Vector2.new(0, 0.5),
 				BackgroundTransparency = 1,
 				Position = UDim2.new(0, 40, 0.5, 0),
-				Size = UDim2.new(0, 76, 1, 0),
+				Size = UDim2.new(1, -48, 1, 0),
 				ZIndex = 3,
 				Font = Enum.Font.GothamBold,
 				Text = title,
 				TextColor3 = themes.TextColor,
-				TextSize = 13,
+				TextSize = 12,
 				TextTransparency = 0.35,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				TextXAlignment = Enum.TextXAlignment.Left
 			}),
 			iconImage and utility:Create("ImageLabel", {
@@ -709,11 +819,13 @@ do
 		button.MouseEnter:Connect(function()
 			if library.focusedPage == nil or library.focusedPage.button ~= button then
 				utility:Tween(button.Title, {TextTransparency = 0.25}, 0.12)
+				utility:Tween(button, {BackgroundTransparency = 0.92}, 0.12)
 			end
 		end)
 		button.MouseLeave:Connect(function()
 			if library.focusedPage == nil or library.focusedPage.button ~= button then
 				utility:Tween(button.Title, {TextTransparency = 0.35}, 0.12)
+				utility:Tween(button, {BackgroundTransparency = 1}, 0.12)
 			end
 		end)
 
@@ -723,8 +835,8 @@ do
 			Active = true,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Position = UDim2.new(0, 134, 0, 46),
-			Size = UDim2.new(1, -142, 1, -56),
+			Position = UDim2.new(0, UI_LAYOUT.SidebarWidth + UI_LAYOUT.Padding, 0, UI_LAYOUT.TopBarHeight + 8),
+			Size = UDim2.new(1, -(UI_LAYOUT.SidebarWidth + UI_LAYOUT.Padding * 2), 1, -(UI_LAYOUT.TopBarHeight + 18)),
 			CanvasSize = UDim2.new(0, 0, 0, 466),
 			ScrollBarThickness = 3,
 			ScrollBarImageColor3 = themes.DarkContrast,
@@ -794,13 +906,64 @@ do
 		}, section)
 	end
 
+	function library:RefreshNavigation()
+		local layout = self.pagesContainer and self.pagesContainer:FindFirstChildOfClass("UIListLayout")
+		if layout then
+			self.pagesContainer.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y)
+		end
+	end
+
+	function library:addCategory(title)
+		local category = utility:Create("Frame", {
+			Name = tostring(title or "Category") .. "_Category",
+			Parent = self.pagesContainer,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -6, 0, 30),
+			ZIndex = 3
+		}, {
+			utility:Create("TextLabel", {
+				Name = "Title",
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 8, 0, 0),
+				Size = UDim2.new(1, -16, 0, 18),
+				ZIndex = 4,
+				Font = Enum.Font.GothamSemibold,
+				Text = string.upper(tostring(title or "CATEGORY")),
+				TextColor3 = themes.MutedText,
+				TextSize = 10,
+				TextTransparency = 0.08,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextXAlignment = Enum.TextXAlignment.Left
+			}),
+			utility:Create("Frame", {
+				Name = "Line",
+				BackgroundColor3 = themes.Accent,
+				BackgroundTransparency = 0.55,
+				BorderSizePixel = 0,
+				Position = UDim2.new(0, 8, 1, -7),
+				Size = UDim2.new(1, -16, 0, 1),
+				ZIndex = 4
+			})
+		})
+
+		self:RefreshNavigation()
+		return category
+	end
+
+	function library:addDivider()
+		return self:addCategory("")
+	end
+
 	function library:addPage(...)
 
 		local page = page.new(self, ...)
 		local button = page.button
 
 		table.insert(self.pages, page)
-		self.pagesContainer.CanvasSize = UDim2.new(0, 0, 0, math.max(#self.pages * 36 - 10, 0))
+		self:RefreshNavigation()
+		if self.updateLayout then
+			self.updateLayout()
+		end
 
 		button.MouseButton1Click:Connect(function()
 			self:SelectPage(page, true)
@@ -865,8 +1028,12 @@ do
 	end
 
 	function library:setTitle(title)
+		if tostring(title or ZATEVISS_LOCK.Brand) ~= ZATEVISS_LOCK.Brand then
+			error("[Zateviss UI] Ownership lock failed. Window title cannot be changed.", 0)
+		end
+
 		if self.container and self.container.Parent then
-			self.container.Main.TopBar.Title.Text = tostring(title or "Zateviss UI")
+			self.container.Main.TopBar.Title.Text = ZATEVISS_LOCK.Brand
 		end
 	end
 
@@ -880,10 +1047,14 @@ do
 			image = "rbxassetid://" .. image
 		end
 
+		if image ~= ZATEVISS_CONFIG.Logo then
+			error("[Zateviss UI] Ownership lock failed. Logo cannot be changed.", 0)
+		end
+
 		local hasImage = image ~= "" and image ~= "rbxassetid://0"
 		self.container.Main.TopBar.Logo.Image = hasImage and image or ""
 		self.container.Main.TopBar.Logo.Placeholder.Visible = not hasImage
-		self.container.MobileToggle.Image = hasImage and image or ""
+		self.container.MobileToggle.DockIcon.Image = hasImage and image or ""
 		return hasImage
 	end
 
@@ -895,11 +1066,49 @@ do
 
 		if keyCode then
 			self.toggleBind = utility:BindToKey(keyCode, function()
-				self:toggle()
+				self:toggleVisibility()
 			end)
 		end
 
 		return self.toggleBind
+	end
+
+	function library:setDocked(enabled)
+		if not self.container or not self.container.Parent then
+			return
+		end
+
+		self.docked = enabled == true
+		self.hiddenByKey = false
+		self.container.Main.Visible = not self.docked
+		self.container.MobileToggle.Visible = self.docked
+		self.container.Main.TopBar.Minimize.Text = self.docked and "+" or "-"
+
+		if not self.docked and self.updateLayout then
+			self.updateLayout()
+		end
+	end
+
+	function library:toggleVisibility()
+		if not self.container or not self.container.Parent then
+			return
+		end
+
+		if uiPreferences.FullHideOnToggleKey then
+			self.hiddenByKey = not self.hiddenByKey
+			self.container.Main.Visible = not self.hiddenByKey
+			self.container.MobileToggle.Visible = false
+
+			if not self.hiddenByKey then
+				self.docked = false
+				self.container.Main.TopBar.Minimize.Text = "-"
+				if self.updateLayout then
+					self.updateLayout()
+				end
+			end
+		else
+			self:toggle()
+		end
 	end
 
 	function library:destroy()
@@ -931,35 +1140,10 @@ do
 			return
 		end
 
-		local container = self.container.Main
-		local topbar = container.TopBar
-
-		if self.position then
-			utility:Tween(container, {
-				Size = UDim2.new(0, 511, 0, 428),
-				Position = self.position
-			}, 0.2)
-			wait(0.2)
-
-			utility:Tween(topbar, {Size = UDim2.new(1, 0, 0, 38)}, 0.2)
-			wait(0.2)
-
-			container.ClipsDescendants = false
-			self.position = nil
-			topbar.Minimize.Text = "-"
+		if self.docked then
+			self:setDocked(false)
 		else
-			self.position = container.Position
-			container.ClipsDescendants = true
-
-			utility:Tween(topbar, {Size = UDim2.new(1, 0, 1, 0)}, 0.2)
-			wait(0.2)
-
-			utility:Tween(container, {
-				Size = UDim2.new(0, 511, 0, 0),
-				Position = self.position + UDim2.new(0, 0, 0, 428)
-			}, 0.2)
-			wait(0.2)
-			topbar.Minimize.Text = "+"
+			self:setDocked(true)
 		end
 
 		self.toggling = false
@@ -1070,14 +1254,14 @@ do
 		notification.Position = self.lastNotification or UDim2.new(0, padding, 1, -(notification.AbsoluteSize.Y + padding))
 		notification.Size = UDim2.new(0, 0, 0, 60)
 
-		utility:Tween(notification, {Size = UDim2.new(0, notificationWidth, 0, 60)}, 0.2)
-		wait(0.2)
+		utility:Tween(notification, {Size = UDim2.new(0, notificationWidth, 0, 60)}, 0.14)
+		task.wait(uiPreferences.Animations and 0.14 or 0)
 
 		notification.ClipsDescendants = false
 		utility:Tween(notification.Flash, {
 			Size = UDim2.new(0, 0, 0, 60),
 			Position = UDim2.new(1, 0, 0, 0)
-		}, 0.2)
+		}, 0.14)
 
 		-- callbacks
 		local active = true
@@ -1092,15 +1276,15 @@ do
 
 			self.lastNotification = notification.Position
 			notification.Flash.Position = UDim2.new(0, 0, 0, 0)
-			utility:Tween(notification.Flash, {Size = UDim2.new(1, 0, 1, 0)}, 0.2)
+			utility:Tween(notification.Flash, {Size = UDim2.new(1, 0, 1, 0)}, 0.14)
 
-			wait(0.2)
+			task.wait(uiPreferences.Animations and 0.14 or 0)
 			utility:Tween(notification, {
 				Size = UDim2.new(0, 0, 0, 60),
 				Position = notification.Position + UDim2.new(0, notificationWidth, 0, 0)
-			}, 0.2)
+			}, 0.14)
 
-			wait(0.2)
+			task.wait(uiPreferences.Animations and 0.14 or 0)
 			notification:Destroy()
 		end
 
@@ -1266,6 +1450,89 @@ do
 		return label
 	end
 
+	function section:addDivider(title)
+		local divider = utility:Create("Frame", {
+			Name = "Divider",
+			Parent = self.container,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, title and 28 or 14),
+			ZIndex = 2
+		}, {
+			title and utility:Create("TextLabel", {
+				Name = "Title",
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 2, 0, 0),
+				Size = UDim2.new(1, -4, 0, 16),
+				ZIndex = 3,
+				Font = Enum.Font.GothamSemibold,
+				Text = string.upper(tostring(title)),
+				TextColor3 = themes.MutedText,
+				TextSize = 10,
+				TextTransparency = 0.12,
+				TextXAlignment = Enum.TextXAlignment.Left
+			}) or {},
+			utility:Create("Frame", {
+				Name = "Line",
+				BackgroundColor3 = themes.Accent,
+				BackgroundTransparency = 0.62,
+				BorderSizePixel = 0,
+				Position = title and UDim2.new(0, 2, 1, -6) or UDim2.new(0, 2, 0.5, 0),
+				Size = UDim2.new(1, -4, 0, 1),
+				ZIndex = 3
+			})
+		})
+
+		table.insert(self.modules, divider)
+		task.defer(function() self:Resize() end)
+		return divider
+	end
+
+	function section:addParagraph(title, text)
+		local paragraph = utility:Create("ImageLabel", {
+			Name = "Paragraph",
+			Parent = self.container,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 58),
+			ZIndex = 2,
+			Image = "rbxassetid://5028857472",
+			ImageColor3 = themes.DarkContrast,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(2, 2, 298, 298)
+		}, {
+			utility:Create("TextLabel", {
+				Name = "Title",
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 10, 0, 7),
+				Size = UDim2.new(1, -20, 0, 16),
+				ZIndex = 3,
+				Font = Enum.Font.GothamBold,
+				Text = tostring(title or "Info"),
+				TextColor3 = themes.TextColor,
+				TextSize = 12,
+				TextXAlignment = Enum.TextXAlignment.Left
+			}),
+			utility:Create("TextLabel", {
+				Name = "Text",
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 10, 0, 25),
+				Size = UDim2.new(1, -20, 0, 26),
+				ZIndex = 3,
+				Font = Enum.Font.Gotham,
+				Text = tostring(text or ""),
+				TextColor3 = themes.MutedText,
+				TextSize = 11,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top
+			})
+		})
+
+		table.insert(self.modules, paragraph)
+		task.defer(function() self:Resize() end)
+		return paragraph
+	end
+
 	function section:addButton(title, callback)
 		local button = utility:Create("ImageButton", {
 			Name = "Button",
@@ -1295,7 +1562,6 @@ do
 		table.insert(self.modules, button)
 		task.defer(function() self:Resize() end)
 
-		local text = button.Title
 		local debounce
 
 		button.MouseButton1Click:Connect(function()
@@ -1304,15 +1570,9 @@ do
 				return
 			end
 
-			-- animation
 			utility:Pop(button, 10)
 
 			debounce = true
-			text.TextSize = 0
-			utility:Tween(button.Title, {TextSize = 15}, 0.2)
-
-			wait(0.2)
-			utility:Tween(button.Title, {TextSize = 13}, 0.2)
 
 			if callback then
 				utility:Call(callback, function(...)
@@ -1320,7 +1580,9 @@ do
 				end)
 			end
 
-			debounce = false
+			task.delay(0.08, function()
+				debounce = false
+			end)
 		end)
 
 		return button
@@ -1469,7 +1731,7 @@ do
 				Position = UDim2.new(1, -210, 0.5, -8)
 			}, 0.2)
 
-			wait()
+			task.wait()
 
 			input.TextXAlignment = Enum.TextXAlignment.Left
 			input:CaptureFocus()
@@ -2112,19 +2374,19 @@ do
 				tab.Size = UDim2.new(0, 0, 0, 0)
 
 				tab.Position = UDim2.new(0, x1 + x2 + px, 0, py)
-				utility:Tween(tab, {Size = UDim2.new(0, 162, 0, 169)}, 0.2)
+				utility:Tween(tab, {Size = UDim2.new(0, 162, 0, 169)}, 0.14)
 
 				-- update size and position
-				wait(0.2)
+				task.wait(uiPreferences.Animations and 0.14 or 0)
 				tab.ClipsDescendants = false
 
 				canvasSize, canvasPosition = canvas.AbsoluteSize, canvas.AbsolutePosition
 				colorSize, colorPosition = color.AbsoluteSize, color.AbsolutePosition
 			else
-				utility:Tween(tab, {Size = UDim2.new(0, 0, 0, 0)}, 0.2)
+				utility:Tween(tab, {Size = UDim2.new(0, 0, 0, 0)}, 0.14)
 				tab.ClipsDescendants = true
 
-				wait(0.2)
+				task.wait(uiPreferences.Animations and 0.14 or 0)
 				tab.Visible = false
 			end
 
@@ -2445,11 +2707,13 @@ do
 		end
 
 		local button = page.button
+		local pageStep = uiPreferences.Animations and 0.04 or 0
 
 		if toggle then
 			-- page button
 			button.Title.TextTransparency = 0
 			button.Title.Font = Enum.Font.GothamBold
+			utility:Tween(button, {BackgroundTransparency = 0.86}, 0.12)
 			utility:Tween(button.Indicator, {BackgroundTransparency = 0}, 0.15)
 
 			if button:FindFirstChild("Icon") then
@@ -2482,7 +2746,7 @@ do
 				end
 			end
 
-			wait(0.1)
+			task.wait(pageStep)
 			page.container.Visible = true
 
 			if focusedPage then
@@ -2498,22 +2762,23 @@ do
 				end
 			end
 
-			wait(0.05)
+			task.wait(pageStep)
 
 			for i, section in pairs(page.sections) do
 
 				utility:Tween(section.container.Title, {TextTransparency = 0}, 0.1)
 				section:Resize(true)
 
-				wait(0.05)
+				task.wait(pageStep)
 			end
 
-			wait(0.05)
+			task.wait(pageStep)
 			page:Resize(true)
 		else
 			-- page button
 			button.Title.Font = Enum.Font.GothamBold
 			button.Title.TextTransparency = 0.35
+			utility:Tween(button, {BackgroundTransparency = 1}, 0.12)
 			utility:Tween(button.Indicator, {BackgroundTransparency = 1}, 0.15)
 
 			if button:FindFirstChild("Icon") then
@@ -2526,7 +2791,7 @@ do
 				utility:Tween(section.container.Title, {TextTransparency = 1}, 0.1)
 			end
 
-			wait(0.1)
+			task.wait(pageStep)
 
 			page.lastPosition = page.container.CanvasPosition.Y
 			page:Resize()
@@ -2614,9 +2879,9 @@ do
 			Size = UDim2.new(1, -22, 1, -9),
 			Position = position[value] + UDim2.new(0, 0, 0, 2.5),
 			ImageColor3 = isEnabled and themes.Success or themes.Danger
-		}, 0.2)
+		}, 0.12)
 
-		wait(0.1)
+		task.wait(uiPreferences.Animations and 0.08 or 0)
 		utility:Tween(frame, {
 			Size = UDim2.new(1, -22, 1, -4),
 			Position = position[value]
@@ -2804,17 +3069,19 @@ do
 	end
 end
 
--- Standalone Zateviss UI build. The library API above remains available from
--- the return value, while executing this file directly now creates the window.
-local previousInterface = player:WaitForChild("PlayerGui"):FindFirstChild("ZatevissUI_Interface")
-if previousInterface then
-	previousInterface:Destroy()
+local playerGui = player:WaitForChild("PlayerGui")
+for _, interfaceName in pairs({"ZatevissUI_Interface", "ZatevissHubUI_Interface"}) do
+	local previousInterface = playerGui:FindFirstChild(interfaceName)
+	if previousInterface then
+		previousInterface:Destroy()
+	end
 end
 
-local interface = library.new("Zateviss UI")
+local interface = library.new("Zateviss Hub UI")
 interface:setLogo(ZATEVISS_CONFIG.Logo)
 
-local settingsPage = interface:addPage("UI Settings", ZATEVISS_CONFIG.SettingsIcon)
+interface:addCategory("Settings")
+local settingsPage = interface:addPage("Settings", ZATEVISS_CONFIG.SettingsIcon)
 local playerInfoSection = settingsPage:addSection("Player Info")
 playerInfoSection:addPlayerInfo(player)
 
@@ -2833,7 +3100,9 @@ settingsSection:addButton("Copy Discord Address", function()
 end)
 
 local themeSection = settingsPage:addSection("Theme & Performance")
+themeSection:addParagraph("Panel Layout", "Use categories and section dividers to keep script controls clean.")
 themeSection:addDropdown(uiPreferences.Theme, {
+	"Zateviss Pro",
 	"Obsidian",
 	"VS Code Dark",
 	"Midnight",
@@ -2847,7 +3116,7 @@ themeSection:addToggle("UI Glow", uiPreferences.Glow, function(enabled)
 	interface.container.Main.Glow.Visible = enabled
 	savePreferences()
 end)
-themeSection:addToggle("Animations", uiPreferences.Animations, function(enabled)
+themeSection:addToggle("Light Animations", uiPreferences.Animations, function(enabled)
 	uiPreferences.Animations = enabled
 	savePreferences()
 end)
@@ -2857,12 +3126,19 @@ end)
 
 local controlsSection = settingsPage:addSection("Controls")
 controlsSection:addLabel("Toggle key: PAGE UP")
+controlsSection:addToggle("PageUp Full Hide", uiPreferences.FullHideOnToggleKey, function(enabled)
+	uiPreferences.FullHideOnToggleKey = enabled
+	savePreferences()
+end)
 controlsSection:addKeybind("Open / Close UI", ZATEVISS_CONFIG.ToggleKey, function()
-	interface:toggle()
+	interface:toggleVisibility()
 end)
 controlsSection:addButton("Center Window", function()
+	interface:setDocked(false)
 	interface.container.Main.Position = UDim2.new(0.5, 0, 0.5, 0)
 end)
+
+interface:addCategory("Scripts")
 
 interface.container.Main.Glow.Visible = uiPreferences.Glow
 interface:SelectPage(settingsPage, true)
@@ -2882,5 +3158,5 @@ task.defer(function()
 	end)
 end)
 
-print("Zateviss UI Loaded. - discord.gg/ZBHbk34Mj3")
+print("Zateviss Hub UI Loaded. - discord.gg/ZBHbk34Mj3")
 return library
